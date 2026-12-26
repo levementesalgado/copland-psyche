@@ -1,0 +1,29 @@
+Copland-Psyche-1.0, licença de pesos e dataset sintético.
+
+RASCUNHO para revisão da Haruna. Este texto ainda não é licença final e não deve ser usado como base jurídica até ser revisado e aprovado por quem detém os direitos do CoplandOS. Inspirado no estilo OpenRAIL. Alternativa considerada: OpenRAIL-M.
+
+Escopo: pesos do modelo Psyche-chan, checkpoints, quantizações e dataset sintético gerado pela Fábrica Tachibana, quando existirem neste projeto. Código fica sob AGPLv3, arquivo LICENSE. Documentação fica sob CC BY 4.0, arquivo LICENSE-CC-BY.
+
+1. Uso livre local e de pesquisa
+
+Você pode usar, copiar, estudar, executar localmente, modificar e redistribuir os pesos e o dataset, para pesquisa, uso pessoal e uso local, sem pedir permissão.
+
+2. Derivados mantêm abertura
+
+Pesos derivados, quantizações, destilações e dataset derivado que forem distribuídos devem ficar sob esta mesma licença, com o texto dela junto e crédito à origem.
+
+3. Uso opaco proibido
+
+É proibido oferecer o modelo como serviço fechado em que quem usa não pode inspecionar, executar localmente ou obter os pesos e o código correspondente. Quem oferece acesso por rede deve oferecer também os pesos e o código sob as licenças deste repositório.
+
+4. Uso discriminatório e abusivo proibido
+
+É proibido usar os pesos ou o dataset para discriminar pessoas ou grupos, vigiar sem consentimento, ou tomar decisão automatizada sobre direitos de alguém sem revisão humana e sem possibilidade de contestação.
+
+5. Sem garantia
+
+Pesos e dataset são fornecidos como estão, sem garantia de qualquer tipo. Quem usa responde pelo uso.
+
+6. Revisão pendente
+
+Antes de qualquer release de pesos, este rascunho precisa de revisão da Haruna e, se ela preferir, troca por OpenRAIL-M ou outra licença aberta conhecida.
