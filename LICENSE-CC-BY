@@ -1,0 +1,23 @@
+Documentação e especificações deste repositório sob Creative Commons Attribution 4.0 International, CC BY 4.0.
+
+Texto oficial completo: https://creativecommons.org/licenses/by/4.0/legalcode
+Resumo oficial: https://creativecommons.org/licenses/by/4.0/
+
+Resumo claro, sem valor legal próprio. Vale o texto oficial.
+
+Você pode:
+
+- Compartilhar: copiar e redistribuir o material em qualquer meio ou formato.
+- Adaptar: remixar, transformar e criar a partir do material, para qualquer finalidade, inclusive comercial.
+
+Nas condições de:
+
+- Atribuição: dar crédito apropriado, fornecer link para a licença e indicar se mudanças foram feitas. A atribuição não pode sugerir endosso do licenciante.
+- Sem restrições adicionais: você não pode aplicar termos legais ou medidas tecnológicas que restrinjam legalmente outras pessoas de fazerem o que a licença permite.
+
+Avisos:
+
+- Você não precisa cumprir a licença para elementos do material em domínio público, nem quando o uso for permitido por exceção ou limitação aplicável.
+- Não são dadas garantias. A licença pode não dar todas as permissões necessárias ao uso pretendido, por exemplo direitos de publicidade, privacidade e morais podem limitar o uso.
+
+Escopo neste repositório: README.md, ROADMAP.md, SPEC.md, docs/ e demais textos de documentação e especificação. Código fica sob AGPLv3, arquivo LICENSE. Pesos e dataset ficam sob LICENSE-WEIGHTS.
