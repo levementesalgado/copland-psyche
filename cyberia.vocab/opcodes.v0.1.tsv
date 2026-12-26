@@ -1,0 +1,69 @@
+opcode	categoria	descricao	argumentos	tipos	pre_condicoes	destrutivo	confirmacao	saida
+VID.CUT	video	Corta trecho de video	arquivo inicio fim saida	path tempo tempo path	arquivo existe; inicio menor que fim	nao	nao	arquivo de saida e duracao
+VID.JOIN	video	Junta videos em sequencia	arquivos saida	path[] path	pelo menos dois arquivos	nao	nao	arquivo de saida e duracao
+VID.MUTE	video	Remove audio do video	arquivo saida	path path	arquivo existe	nao	nao	arquivo de saida
+VID.BGM	video	Adiciona musica de fundo	arquivo audio volume saida	path path float path	arquivos existem; volume entre 0 e 1	nao	nao	arquivo de saida
+VID.TRIM	video	Apara inicio e fim	arquivo inicio fim saida	path tempo tempo path	inicio menor que fim	nao	nao	arquivo de saida
+VID.SPEED	video	Muda velocidade	arquivo fator saida	path float path	fator maior que 0	nao	nao	arquivo de saida
+VID.RESIZE	video	Redimensiona video	arquivo largura altura saida	path int int path	dimensoes positivas	nao	nao	arquivo de saida
+VID.CONVERT	video	Converte formato	arquivo formato saida	path enum path	formato no glossario	nao	nao	arquivo de saida
+VID.THUMB	video	Extrai miniatura	arquivo instante saida	path tempo path	instante dentro da duracao	nao	nao	imagem de saida
+VID.INFO	video	Mostra metadados	arquivo	path	arquivo existe	nao	nao	duracao resolucao codecs
+AUD.MIX	audio	Mistura faixas de audio	arquivos saida	path[] path	pelo menos dois arquivos	nao	nao	arquivo de saida
+AUD.VOL	audio	Ajusta volume	arquivo volume saida	path float path	volume entre 0 e 2	nao	nao	arquivo de saida
+AUD.CUT	audio	Corta trecho de audio	arquivo inicio fim saida	path tempo tempo path	inicio menor que fim	nao	nao	arquivo de saida
+AUD.JOIN	audio	Junta audios	arquivos saida	path[] path	pelo menos dois arquivos	nao	nao	arquivo de saida
+AUD.CONVERT	audio	Converte formato de audio	arquivo formato saida	path enum path	formato no glossario	nao	nao	arquivo de saida
+AUD.NORMALIZE	audio	Normaliza loudness	arquivo saida	path path	arquivo existe	nao	nao	arquivo de saida e ganho
+AUD.EXTRACT	audio	Extrai audio de video	arquivo saida	path path	video tem faixa de audio	nao	nao	arquivo de saida
+AUD.INFO	audio	Mostra metadados de audio	arquivo	path	arquivo existe	nao	nao	duracao taxa canais
+SYS.TEMP	sistema	Temperatura da CPU	sensor	enum?	sensor conhecido ou padrao	nao	nao	graus celsius
+SYS.CPU	sistema	Uso de CPU	janela	duracao?	janela positiva	nao	nao	percentual por nucleo
+SYS.MEM	sistema	Uso de memoria			nenhuma	nao	nao	total livre usado swap
+SYS.DISK	sistema	Uso de disco	montagem	path?	montagem existe	nao	nao	total livre usado
+SYS.UPTIME	sistema	Tempo ligado			nenhuma	nao	nao	duracao e carga
+SYS.BATTERY	sistema	Estado da bateria			bateria presente ou ausente declarada	nao	nao	percentual e estado
+SYS.DATE	sistema	Data e hora			nenhuma	nao	nao	data hora fuso
+SYS.USER	sistema	Usuario da sessao			nenhuma	nao	nao	nome e uid
+SYS.HOST	sistema	Nome da maquina			nenhuma	nao	nao	hostname e kernel
+SYS.SERVICES	sistema	Lista servicos	filtro	texto?	nenhuma	nao	nao	nome e estado
+MAIL.SEND	mail	Envia email	destinatario assunto corpo	email texto texto	destinatario valido; confirmacao do texto	nao	sim	id da mensagem
+MAIL.LIST	mail	Lista emails	caixa limite	texto int?	caixa existe	nao	nao	remetente assunto data
+MAIL.READ	mail	Le email	id	texto	id existe	nao	nao	cabecalho e corpo resumido
+MAIL.SEARCH	mail	Busca emails	termo limite	texto int?	nenhuma	nao	nao	ids e assuntos
+MAIL.REPLY	mail	Responde email	id corpo	texto texto	id existe; confirmacao do texto	nao	sim	id da resposta
+MAIL.DELETE	mail	Apaga email	id	texto	id existe	sim	sim	confirmacao
+PROC.LIST	processos	Lista processos	filtro	texto?	nenhuma	nao	nao	pid nome cpu mem
+PROC.KILL	processos	Encerra processo	pid sinal	int enum?	pid existe; nao e processo do sistema	sim	sim	exit_code
+PROC.INFO	processos	Detalha processo	pid	int	pid existe	nao	nao	comando cpu mem tempo
+PROC.TOP	processos	Processos que mais usam recurso	metrica limite	enum int?	metrica cpu ou mem	nao	nao	pid nome valor
+WIN.LIST	janelas	Lista janelas			sessao grafica ativa	nao	nao	id titulo app
+WIN.FOCUS	janelas	Foca janela	id	texto	janela existe	nao	nao	confirmacao
+WIN.CLOSE	janelas	Fecha janela	id	texto	janela existe	sim	sim	confirmacao
+WIN.MINIMIZE	janelas	Minimiza janela	id	texto	janela existe	nao	nao	confirmacao
+WIN.MAXIMIZE	janelas	Maximiza janela	id	texto	janela existe	nao	nao	confirmacao
+APP.LAUNCH	janelas	Abre aplicativo	app argumentos	enum texto?	app no glossario	nao	nao	pid
+FS.LS	arquivos	Lista diretorio	caminho	path?	diretorio existe	nao	nao	nomes tamanhos tipos
+FS.RM	arquivos	Remove arquivo	caminho	path	caminho existe; fora de diretorio protegido	sim	sim	confirmacao
+FS.MV	arquivos	Move ou renomeia	origem destino	path path	origem existe; destino livre ou confirmado	sim	sim	confirmacao
+FS.CP	arquivos	Copia arquivo	origem destino	path path	origem existe	nao	nao	confirmacao e tamanho
+FS.MKDIR	arquivos	Cria diretorio	caminho	path	pai existe	nao	nao	confirmacao
+FS.INFO	arquivos	Detalha arquivo	caminho	path	caminho existe	nao	nao	tamanho tipo datas
+FS.FIND	arquivos	Busca por nome	diretorio padrao	path texto	diretorio existe	nao	nao	caminhos
+FS.DU	arquivos	Tamanho de diretorio	caminho	path	caminho existe	nao	nao	bytes e itens
+FS.OPEN	arquivos	Abre arquivo no app padrao	caminho	path	caminho existe	nao	nao	app e pid
+FS.ZIP	arquivos	Compacta arquivos	arquivos saida	path[] path	arquivos existem	nao	nao	arquivo e tamanho
+NET.STATUS	rede	Estado da rede			nenhuma	nao	nao	interfaces e rotas
+NET.PING	rede	Testa alcance	host pacotes	texto int?	host valido	nao	nao	latencia e perda
+NET.IP	rede	Endereco IP			nenhuma	nao	nao	ipv4 ipv6
+NET.WIFI	rede	Redes wifi visiveis			wifi presente	nao	nao	ssid e sinal
+NET.DNS	rede	Resolve nome	host	texto	host valido	nao	nao	enderecos
+NET.SPEED	rede	Velocidade da interface	interface	texto?	interface existe	nao	nao	rx tx
+NET.PORTS	rede	Portas em escuta			nenhuma	nao	nao	porta processo
+NET.DOWNLOAD	rede	Baixa arquivo	url destino	url path	url http ou https; destino livre	nao	sim	tamanho e hash
+META.HELP	meta	Ajuda de opcode	opcode	texto?	opcode no glossario ou vazio	nao	nao	descricao e args
+META.CLARIFY	meta	Pede parametro que falta	opcode campo	texto texto	campo obrigatorio ausente	nao	nao	pergunta curta
+META.REFUSE	meta	Recusa fora do escopo	motivo	enum	pedido fora do glossario	nao	nao	motivo curto
+META.CONFIRM	meta	Confirma acao pendente	id	texto	acao pendente existe	nao	nao	resultado
+META.CANCEL	meta	Cancela acao pendente	id	texto	acao pendente existe	nao	nao	confirmacao
+META.STATUS	meta	Estado da Psyche-chan			nenhuma	nao	nao	modelo memoria latencia
