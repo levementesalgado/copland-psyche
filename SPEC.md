@@ -4,9 +4,9 @@ Especificação inicial, v0.1, organizada em 2026-12-26 a partir da referência 
 
 ## 1. O que o modelo é
 
-- SLM local, determinística e de baixo recurso, shell e daemon neural nativo do CoplandOS.
+- SLM local e de baixo recurso. Sistema comandado por voz: a pessoa fala, o modelo emite opcode executável, o Achilles valida e executa. Não explica. Faz.
 - Separada do sistema: este repositório não é o CoplandOS nem o BataraOS.
-- Só conhece o CoplandOS e o glossário de opcodes. Fora do domínio, recusa ou pede esclarecimento curto.
+- Só conhece o CoplandOS e o glossário de opcodes. Corpus específico de sistema, português de adulto médio: gerenciamento, programas e tecnologia. Fora do domínio, recusa curta. Parâmetro que falta, pergunta curta.
 
 ## 2. Escopo fechado
 
@@ -21,16 +21,16 @@ Famílias de opcode da v0.1, detalhadas em cyberia.vocab/opcodes.v0.1.tsv, com 6
 - NET: estado, ping, IP, wifi, DNS, velocidade, portas e download.
 - META: ajuda, pedir parâmetro que falta, recusar fora do escopo, confirmar, cancelar e estado do modelo.
 
-Fora do escopo: geografia, política, poesia, flags obscuras de CLI fora do schema e código arbitrário sem validação.
+Fora do escopo: geografia, política, poesia, explicação geral, flags de CLI fora do schema e código arbitrário sem validação. Pergunta sobre o estado do sistema vira consulta, quando o glossário cobre.
 
 ## 3. Arquitetura
 
 - Modelo base: decoder pequeno, de 2M a 20M de parâmetros para o MVP no T490, ou híbrido recorrente (RWKV, Mamba, DeltaNet), ou neuro-simbólico usando CtxTable e shards no estilo AMADEUS.
 - Vocabulário: de 4k a 16k tokens, Glossário Cyberia. Opcodes e argumentos comuns valem 1 token.
-- Entrada: texto curto, transcrição de voz do Mimi-Vox, ou sequência de estado (PROMPT).
-- Saída: sequência curta de opcodes tipados em sintaxe Hako ou TSV. Nunca bash livre sem validação.
+- Entrada: transcrição curta de voz do Mimi-Vox, rodando na máquina do usuário, ou sequência de estado (PROMPT).
+- Saída: sequência curta de opcodes tipados em sintaxe Hako ou TSV, recusa curta ou pergunta curta. Nunca bash livre. Nunca explicação longa.
 - Memória: constante e curta. Estado pesado fica no runtime e no sistema operacional, não no KV cache.
-- Persona: direta, calma, nya só em debug, zero alucinação fora do domínio.
+- Decodificação restrita ao glossário: opcode fora do schema não sai. Placeholder de parâmetro sem valor extraído não sai, vira pergunta curta.
 
 ## 4. Formato de opcode
 
@@ -76,14 +76,14 @@ O modelo propõe. O Achilles decide se executa.
 
 ## 8. Dataset e treino
 
-- Fábrica Tachibana gera pares de fala coloquial em PT-BR para opcodes, com PCFG e Hako, sequências válidas e inválidas, caos controlado e fault injection.
+- Fábrica Tachibana gera pares de fala em português de adulto médio para opcodes, corpus específico de sistema, com PCFG e Hako, sequências válidas e inválidas, sintoma virando consulta, pergunta, pedido indireto, negação, erro de STT e fault injection.
 - Simulador de estado de CPU, temperatura, VFS, processos e janelas produz traces de execução.
 - Aceite do marco M2: pelo menos 1M de sequências, zero scraping externo, dataset licenciado.
 - Treino só no corpus Tachibana. Nenhum dado pessoal entra sem permissão de todo mundo envolvido.
 
 ## 9. Voz e loop fechado
 
-Loop do marco M5: voz, transcrição local do Mimi-Vox (Whisper.cpp, Vosk ou sherpa-onnx), opcode da Psyche-chan, validação e dry-run do Achilles, execução, resumo compacto e registro no Diário da Wired.
+Loop do marco M5: voz, transcrição local do Mimi-Vox na máquina do usuário (Whisper.cpp, Vosk ou sherpa-onnx), opcode da Psyche-chan, validação e dry-run do Achilles, execução e registro no Diário da Wired. Resumo é estado compacto, não explicação.
 
 ## 10. Licenciamento
 
