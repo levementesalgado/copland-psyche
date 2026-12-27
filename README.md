@@ -2,15 +2,17 @@
 
 Close the world, Open the nExt.
 
-Uma SLM (Small Language Model) local, determinística e de baixo recurso para ser o shell e daemon neural nativo do CoplandOS.
+Sistema comandado por voz. A pessoa fala, a Psyche-chan entende o pedido e emite opcodes executáveis. Não explica. Faz.
 
-Alvo: rodar desde o T490 (i7-8665U, AVX2, CPU-only) até o Sun Fire 15K, Sun2 e RISC-V, com memória explícita, opcodes nativos e validação fora do modelo.
+SLM (Small Language Model) local e de baixo recurso, shell neural do CoplandOS. Corpus específico de sistema: gerenciamento, programas e tecnologia, em português de adulto médio. Só o necessário para entender o usuário e agir.
+
+Alvo: rodar no T490 (i7-8665U, AVX2, CPU-only) e, na validação cross-ISA, no Sun Fire 15K, Sun2 e RISC-V. Memória explícita, opcodes nativos e validação fora do modelo. O modelo de voz roda na máquina do usuário. Nada de nuvem.
 
 Este repositório é separado do sistema. Ele guarda a ideia, a especificação e o plano da SLM. Nada aqui substitui o CoplandOS nem o BataraOS.
 
-## Pitch
+## Como funciona
 
-CoplandOS Protocolo 7, psyche-slm: uma SLM treinada do zero só para o CoplandOS, com ISA e opcodes nativos no tokenizer, memória explícita e validação determinística fora do modelo. Zero alucinação de mundo externo. Zero nuvem. Roda do T490 ao Sun Fire 15K. Código AGPLv3, docs CC BY 4.0, pesos sob licença aberta de pesquisa. O Protocolo 7 vira fala, opcode e execução verificável.
+Fala, opcode, validação, execução. A Psyche-chan é treinada do zero só para o CoplandOS, com opcodes nativos no tokenizer. Pedido fora do escopo vira recusa curta. Parâmetro que falta vira pergunta curta. Explicação não é saída: pergunta sobre o sistema vira consulta de estado, quando o glossário cobre.
 
 ## Nomes do ecossistema
 
@@ -21,9 +23,9 @@ CoplandOS Protocolo 7, psyche-slm: uma SLM treinada do zero só para o CoplandOS
 | Gerador de dataset | Fábrica Tachibana (tachibana-gen) | PCFG e Hako gerando milhões de traços válidos e inválidos |
 | Validador e executor | Guardião Achilles (achilles-exec) | Parser, typechecker, dry-run e adaptadores ffmpeg, mutt, procfs, sysfs |
 | Motor de inferência | Wired-Cortex, Ctx-Psyche | Runtime CPU-only em Rust, pode plugar CtxTable e shards do AMADEUS |
-| Front-end de voz | Mimi-Vox (mimi-vox) | STT local leve, Whisper.cpp, Vosk ou sherpa-onnx |
+| Front-end de voz | Mimi-Vox (mimi-vox) | STT local na máquina do usuário, Whisper.cpp, Vosk ou sherpa-onnx |
 | Feedback e logs | Diário da Wired | Formato compacto de estado e resultado para o contexto |
-| Persona e system prompt | Psyche-chan | Direta, calma, nya só em debug, zero alucinação fora do domínio |
+| Saída | Psyche-chan | Opcode executável, recusa curta ou pergunta curta. Sem texto explicativo |
 | Validação cross-ISA | Protocolo 7-Sun | Testes determinísticos em x86_64, UltraSPARC III e RISC-V |
 | Modo econômico | Modo NAVI | Rodar quantizado no T490 e no Eee PC 701 sem swap |
 
@@ -37,14 +39,14 @@ O que ela sabe, via opcodes:
 - Sistema operacional: PROC.LIST, PROC.KILL, WIN.FOCUS, WIN.CLOSE, FS.LS, FS.RM com confirmação.
 - Navegação e Wired: NET.STATUS, NET.PING, APP.LAUNCH.
 
-Fora do escopo, ela não sabe e não inventa: geografia, política, poesia, flags obscuras de CLI fora do schema e código arbitrário sem validação.
+Fora do escopo: geografia, política, poesia, explicação geral, flags de CLI fora do schema e código arbitrário sem validação. Nesses casos ela recusa, não inventa.
 
 ## Arquitetura
 
 - Modelo base: decoder pequeno, de 2M a 20M de parâmetros para o MVP no T490, ou híbrido recorrente (RWKV, Mamba, DeltaNet), ou neuro-simbólico usando CtxTable e shards no estilo AMADEUS.
 - Vocabulário: de 4k a 16k tokens. Opcodes e argumentos comuns valem 1 token.
-- Entrada: texto curto, transcrição de voz, ou sequência de estado (PROMPT).
-- Saída: sequência curta de opcodes tipados em sintaxe Hako ou TSV, nunca bash livre sem validação.
+- Entrada: transcrição curta de voz, feita na máquina do usuário, ou sequência de estado (PROMPT).
+- Saída: sequência curta de opcodes tipados em sintaxe Hako ou TSV. Nunca bash livre, nunca explicação longa.
 - Validação: o Guardião Achilles valida schema, limites e pré-condições, e roda dry-run ou confirmação antes de executar.
 - Memória: constante e curta. Estado pesado fica no runtime e no sistema operacional, não no KV cache.
 - Hardware alvo no Modo NAVI: T490, de 8 a 40 GB de RAM, CPU-only AVX2, menos de 1 GB de RAM para o modelo, mais de 50 tok/s.
@@ -90,4 +92,4 @@ copland-psyche/
 
 ## Origem
 
-Ideia anotada em 2026-12-26 a partir de conversa de Mateus com a DeepSeek, para o CoplandOS da Haruna. Este texto organiza aquela referência. Decisões de escopo, targets e métricas ainda precisam de acordo com a Haruna, como pede o marco M0 do ROADMAP.md.
+Ideia anotada em 2026-12-26 a partir de conversa de Mateus com a DeepSeek, para o CoplandOS da Haruna. Recorte fechado por Mateus no mesmo dia: não explicar, fazer; sistema comandado por voz; corpus específico de sistema em português de adulto médio; modelo de voz na máquina dele. Escopo, targets e métricas ainda precisam de acordo com a Haruna, marco M0 do ROADMAP.md.
