@@ -1,6 +1,6 @@
 # Roadmap, CoplandOS Protocolo 7 (psyche-slm)
 
-Marcos com nomes do ecossistema. Cada marco tem critério de aceite próprio. Nenhum marco promove o seguinte sem o aceite anterior registrado.
+Cada marco tem critério de aceite próprio. Nenhum marco promove o seguinte sem o aceite anterior registrado. Regra do projeto: não explicar, fazer. A saída é opcode executável, recusa curta ou pergunta curta.
 
 ## M0, Despertar da Lain (fundação)
 
@@ -20,7 +20,7 @@ Marcos com nomes do ecossistema. Cada marco tem critério de aceite próprio. Ne
 
 - Gerador PCFG e Hako de sequências válidas e inválidas, com caos controlado e fault injection.
 - Simulador de estado de CPU, temperatura, VFS, processos e janelas, com traces de execução.
-- Pares de fala coloquial para opcodes em PT-BR, com variações de STT, gírias e comandos de voz.
+- Pares de fala para opcodes em português de adulto médio, corpus específico de sistema: gerenciamento, programas e tecnologia. Sintoma virando consulta, pergunta, pedido indireto, negação e erro de STT entram no corpus. Português geral fica fora.
 - Aceite: pelo menos 1M de sequências geradas, zero dependência de scraping externo, dataset licenciado.
 
 ## M3, Guardião Achilles (executor determinístico)
@@ -34,14 +34,14 @@ Marcos com nomes do ecossistema. Cada marco tem critério de aceite próprio. Ne
 
 - Treinar modelo de 2M a 20M de parâmetros, ou recorrente híbrido, só no corpus Tachibana.
 - Quantizar em Q4 ou Q5 e rodar no T490, ou no Eee PC 701 no modo suave.
-- Métricas: taxa de sequência válida, latência, RAM, tok/s e custo por tarefa.
+- Métricas de qualidade e desempenho juntas: exact match, sequência válida, opcode e parâmetro certos, destrutivo fora do gabarito, latência, RAM, tamanho do modelo e tempo de treino.
 - Aceite: rodar no T490 abaixo de 60 graus, com menos de 1 GB de RAM, pelo menos 95% de saída válida no schema, e completar 5 tarefas reais: cortar vídeo, mutar, juntar, checar temperatura e enviar email.
 
 ## M5, Protocolo 7 vivo (voz e loop fechado)
 
-- Integrar Mimi-Vox (STT local), Psyche-chan, Achilles e feedback no Diário da Wired.
+- Integrar Mimi-Vox (STT local na máquina do usuário), Psyche-chan, Achilles e feedback no Diário da Wired. O modelo de voz é responsabilidade da máquina do usuário, não de serviço externo.
 - Loop: voz, transcrição, opcode, validação e dry-run, execução, resumo.
-- Fallback: pergunta curta quando faltar parâmetro, sem alucinar.
+- Parâmetro que falta gera pergunta curta. Pedido fora do escopo gera recusa curta. Explicação não é saída.
 - Aceite: 5 comandos de voz completos em sequência, latência aceitável no T490, zero alucinação de opcode.
 
 ## M6, Wired total e cross-ISA (escala e rigor)
