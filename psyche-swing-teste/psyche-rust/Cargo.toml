@@ -1,0 +1,11 @@
+[package]
+name = "psyche-rust"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+candle-core = "0.9"
+candle-nn = "0.9"
+
+[profile.release]
+opt-level = 3
