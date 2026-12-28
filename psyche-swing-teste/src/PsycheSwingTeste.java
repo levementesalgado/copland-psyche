@@ -11,8 +11,10 @@ import javax.swing.text.*;
  * Conversa com o modelo de conversa e mostra, no painel ao lado, a saida
  * do modelo de comandos com tick colorido: verde acerto validado, amarelo
  * confirmacao, vermelho erro ou destrutivo barrado.
- * A inferencia real roda na ponte local ponte.py. Nada e executado no
- * sistema, opcode aqui e so exibido e validado.
+ * A inferencia real roda no motor Rust psyche-rust, com Candle carregando
+ * os safetensors. A ponte Python ponte.py fica so como referencia,
+ * PSYCHE_MOTOR=python. Nada e executado no sistema, opcode aqui e so
+ * exibido e validado.
  */
 public class PsycheSwingTeste extends JFrame {
 
@@ -41,7 +43,7 @@ public class PsycheSwingTeste extends JFrame {
     private final JTextPane painel = new JTextPane();
     private final JTextField entrada = new JTextField();
     private final JComboBox<String> comboExemplos = new JComboBox<>();
-    private final JLabel status = new JLabel("ligando na ponte...");
+    private final JLabel status = new JLabel("ligando no motor Rust...");
     private Process ponte;
     private BufferedWriter ponteIn;
     private BufferedReader ponteOut;
@@ -103,10 +105,19 @@ public class PsycheSwingTeste extends JFrame {
     private void ligarPonte() {
         new SwingWorker<String, Void>() {
             protected String doInBackground() throws Exception {
-                String python = System.getenv().getOrDefault("PSYCHE_PYTHON", "python3");
                 String dir = System.getProperty("psyche.dir", ".");
-                ProcessBuilder pb = new ProcessBuilder(python,
-                    new File(dir, "ponte.py").getPath());
+                String motor = System.getenv().getOrDefault("PSYCHE_MOTOR", "rust");
+                ProcessBuilder pb;
+                if (motor.equals("python")) {
+                    String python = System.getenv().getOrDefault("PSYCHE_PYTHON", "python3");
+                    pb = new ProcessBuilder(python,
+                        new File(dir, "ponte.py").getPath());
+                } else {
+                    String bin = System.getenv().getOrDefault("PSYCHE_RUST_BIN",
+                        new File(dir, "psyche-rust/target/release/psyche-rust").getPath());
+                    pb = new ProcessBuilder(bin, "--modelos",
+                        new File(dir, "modelos").getPath());
+                }
                 pb.redirectErrorStream(true);
                 ponte = pb.start();
                 ponteIn = new BufferedWriter(new OutputStreamWriter(
@@ -119,17 +130,17 @@ public class PsycheSwingTeste extends JFrame {
                 try {
                     String linha = get();
                     if (linha != null && linha.contains("\"pronto\": true")) {
-                        status.setText("ponte pronta, modelos carregados");
+                        status.setText("motor pronto, modelos carregados");
                         append(conversa, "Psyche-chan: oi, pode falar comigo.\n",
                                new Color(150, 40, 110), true);
                     } else {
-                        status.setText("ponte sem modelo");
+                        status.setText("motor sem modelo");
                         append(conversa, "Erro ao carregar modelo: "
                                + campo(linha, "erro") + "\n", Color.RED, true);
                     }
                 } catch (Exception ex) {
-                    status.setText("ponte falhou");
-                    append(conversa, "Erro ao ligar a ponte: " + ex + "\n",
+                    status.setText("motor falhou");
+                    append(conversa, "Erro ao ligar o motor: " + ex + "\n",
                            Color.RED, true);
                 }
             }
@@ -171,7 +182,7 @@ public class PsycheSwingTeste extends JFrame {
                 return ponteOut.readLine();
             }
             protected void done() {
-                status.setText("ponte pronta");
+                status.setText("motor pronto");
                 try {
                     mostrar(get(), esperado);
                 } catch (Exception ex) {
@@ -183,12 +194,12 @@ public class PsycheSwingTeste extends JFrame {
 
     private void mostrar(String json, List<String> esperado) {
         if (json == null) {
-            append(conversa, "Ponte fechou sem resposta.\n", Color.RED, true);
+            append(conversa, "Motor fechou sem resposta.\n", Color.RED, true);
             return;
         }
         String erro = campo(json, "erro");
         if (!erro.isEmpty()) {
-            append(conversa, "Erro da ponte: " + erro + "\n", Color.RED, true);
+            append(conversa, "Erro do motor: " + erro + "\n", Color.RED, true);
             append(painel, "✗ " + erro + "\n", new Color(255, 90, 90), true);
             return;
         }
@@ -221,7 +232,7 @@ public class PsycheSwingTeste extends JFrame {
                new Color(150, 150, 170), false);
     }
 
-    // JSON minimo da ponte: campos de texto e lista de ops com status.
+    // JSON minimo do motor: campos de texto e lista de ops com status.
     static String campo(String json, String nome) {
         if (json == null) return "";
         var m = java.util.regex.Pattern.compile(
