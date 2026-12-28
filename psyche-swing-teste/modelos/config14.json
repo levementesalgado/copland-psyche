@@ -1,0 +1,11 @@
+{
+ "rodada": 14,
+ "d": 256,
+ "layers": 6,
+ "heads": 8,
+ "vocab": "vocab14.json",
+ "opcode": "psyche14-opcode.safetensors",
+ "conversa": "psyche14-conversa.safetensors",
+ "fluxo_opcode": true,
+ "fluxo_conversa": true
+}

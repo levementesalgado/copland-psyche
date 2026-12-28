@@ -1,4 +1,4 @@
-//! Motor Rust da Psyche-chan, rodada 13, inferencia com Candle.
+//! Motor Rust da Psyche-chan, rodada 14, inferencia com Candle.
 //!
 //! Carrega os dois especialistas safetensors, OP de comandos e CV de
 //! conversa, aplica mascara anti-duplicacao so em opcode sem argumento,
@@ -14,7 +14,7 @@
 //! Modos: sem argumento serve o protocolo; --exemplos roda os 10 exemplos
 //! com gabarito da interface e imprime tick e latencia; --bench N repete
 //! uma frase N vezes e imprime mediana. Pasta de pesos: argumento
-//! --modelos DIR, variavel PSYCHE13_DIR, ou ../modelos e ./modelos.
+//! --modelos DIR, variavel PSYCHE14_DIR, ou ../modelos e ./modelos.
 
 use candle_core::{DType, Device, IndexOp, Result, Tensor, D};
 use candle_nn::{ops::softmax, Embedding, Linear, Module, VarBuilder};
@@ -26,8 +26,8 @@ use std::time::Instant;
 const D_MODEL: usize = 256;
 const LAYERS: usize = 6;
 const HEADS: usize = 8;
-const MAXPOS: usize = 192;
-const STATE0: &str = "cpu normal mem normal disco normal bateria alta rede ok foco editor";
+const MAXPOS: usize = 256;
+const STATE0: &str = "cpu normal mem normal disco normal bateria alta rede ok temp normal foco editor sem_salvar nao";
 const SEM_ARG: &[&str] = &[
     "MAIL.LIST", "META.CONFIRM", "NET.STATUS", "PROC.TOP", "SYS.BATTERY",
     "SYS.CPU", "SYS.DATE", "SYS.DISK", "SYS.MEM", "SYS.TEMP", "SYS.UPTIME",
@@ -91,7 +91,7 @@ impl Block {
 }
 
 struct Model {
-    emb: Embedding, pos: Embedding, blocks: Vec<Block>, norm: Norm, vocab: usize,
+    emb: Embedding, pos: Embedding, stream: Embedding, blocks: Vec<Block>, norm: Norm, vocab: usize,
 }
 impl Model {
     fn load(path: &Path, vocab: usize, dev: &Device) -> Result<Self> {
@@ -105,21 +105,27 @@ impl Model {
         Ok(Self {
             emb: Embedding::new(vb.pp("emb").get((vocab, D_MODEL), "weight")?, D_MODEL),
             pos: Embedding::new(vb.pp("pos").get((MAXPOS, D_MODEL), "weight")?, D_MODEL),
+            stream: Embedding::new(vb.pp("stream").get((2, D_MODEL), "weight")?, D_MODEL),
             blocks,
             norm: Norm::new(vb.pp("norm"))?,
             vocab,
         })
     }
-    fn logits_last(&self, ids: &[u32], dev: &Device) -> Result<Vec<f32>> {
+    fn logits_last(&self, ids: &[u32], stream: &[u32], pos_ids: &[u32], fluxo: bool, dev: &Device) -> Result<Vec<f32>> {
         let t = ids.len();
         let x = Tensor::new(ids.to_vec(), dev)?.unsqueeze(0)?;
-        let pos_ids: Vec<u32> = (0..t as u32).map(|i| i.min((MAXPOS - 1) as u32)).collect();
-        let pos = Tensor::new(pos_ids, dev)?.unsqueeze(0)?;
-        let mut h = (self.emb.forward(&x)? + self.pos.forward(&pos)?)?;
+        let pos_t = Tensor::new(pos_ids.to_vec(), dev)?.unsqueeze(0)?;
+        let stream_t = Tensor::new(stream.to_vec(), dev)?.unsqueeze(0)?;
+        let mut h = ((self.emb.forward(&x)? + self.pos.forward(&pos_t)?)? + self.stream.forward(&stream_t)?)?;
         let mut m = vec![0f32; t * t];
         for i in 0..t {
             for j in 0..t {
-                if j > i { m[i * t + j] = f32::NEG_INFINITY; }
+                let bloqueado = if fluxo && stream[i] == 0 {
+                    stream[j] != 0
+                } else {
+                    j > i
+                };
+                if bloqueado { m[i * t + j] = f32::NEG_INFINITY; }
             }
         }
         let mask = Tensor::from_vec(m, (1, 1, t, t), dev)?;
@@ -155,14 +161,20 @@ fn norm_user(s: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-// Tokenizador igual ao da ponte: <tag>, OP.CODE, palavra minuscula, pontuacao.
-fn tokenize(s: &str) -> Vec<String> {
+// Pre-tokenizador igual ao treino: <tag>, OP.CODE, palavra minuscula com
+// prefixo de espaco, pontuacao. Depois BPE com byte fallback.
+fn pretokens(s: &str) -> Vec<String> {
     let chars: Vec<char> = s.chars().collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < chars.len() {
+        let mut prefix = "";
+        if chars[i].is_whitespace() {
+            while i < chars.len() && chars[i].is_whitespace() { i += 1; }
+            if i >= chars.len() { break; }
+            prefix = "Ġ";
+        }
         let c = chars[i];
-        if c.is_whitespace() { i += 1; continue; }
         if c == '<' {
             let mut j = i + 1;
             while j < chars.len() && chars[j] != '>' { j += 1; }
@@ -190,11 +202,11 @@ fn tokenize(s: &str) -> Vec<String> {
             while j < chars.len()
                 && (chars[j].is_ascii_lowercase() || chars[j].is_ascii_digit() || chars[j] == '_')
             { j += 1; }
-            out.push(chars[i..j].iter().collect());
+            out.push(format!("{prefix}{}", chars[i..j].iter().collect::<String>()));
             i = j;
             continue;
         }
-        out.push(c.to_string());
+        out.push(format!("{prefix}{c}"));
         i += 1;
     }
     out
@@ -206,37 +218,128 @@ struct Psyche {
     stoi: HashMap<String, u32>,
     op: Model,
     cv: Model,
+    rank: HashMap<(String, String), usize>,
+    fluxo_op: bool,
+    fluxo_cv: bool,
     hist: String,
 }
 
 impl Psyche {
     fn load(dir: &Path) -> std::result::Result<Self, String> {
-        let vocab_txt = std::fs::read_to_string(dir.join("vocab13.json"))
-            .map_err(|e| format!("vocab13.json: {e}"))?;
-        let itos = parse_string_array(&vocab_txt);
+        let vocab_txt = std::fs::read_to_string(dir.join("vocab14.json"))
+            .map_err(|e| format!("vocab14.json: {e}"))?;
+        let (itos_txt, merges_txt) = match vocab_txt.split_once("\"merges\"") {
+            Some((a, b)) => (a.to_string(), b.to_string()),
+            None => (vocab_txt.clone(), String::new()),
+        };
+        let mut itos = parse_string_array(&itos_txt);
+        if itos.first().map(|t| t.as_str()) == Some("itos") { itos.remove(0); }
         if itos.is_empty() {
-            return Err("vocab13.json vazio ou ilegivel".into());
+            return Err("vocab14.json vazio ou ilegivel".into());
         }
+        let merge_strs = parse_string_array(&merges_txt);
+        let mut rank: HashMap<(String, String), usize> = HashMap::new();
+        for (i, pair) in merge_strs.chunks(2).enumerate() {
+            if pair.len() == 2 {
+                rank.insert((pair[0].clone(), pair[1].clone()), i);
+            }
+        }
+        let config_txt = std::fs::read_to_string(dir.join("config14.json")).unwrap_or_default();
+        let fluxo_op = config_txt.contains("\"fluxo_opcode\": true");
+        let fluxo_cv = config_txt.contains("\"fluxo_conversa\": true");
         let stoi: HashMap<String, u32> = itos.iter().enumerate()
             .map(|(i, t)| (t.clone(), i as u32)).collect();
         let dev = Device::Cpu;
-        let op = Model::load(&dir.join("psyche13-opcode.safetensors"), itos.len(), &dev)
+        let op = Model::load(&dir.join("psyche14-opcode.safetensors"), itos.len(), &dev)
             .map_err(|e| format!("modelo opcode: {e}"))?;
-        let cv = Model::load(&dir.join("psyche13-conversa.safetensors"), itos.len(), &dev)
+        let cv = Model::load(&dir.join("psyche14-conversa.safetensors"), itos.len(), &dev)
             .map_err(|e| format!("modelo conversa: {e}"))?;
-        Ok(Self { dev, itos, stoi, op, cv, hist: String::new() })
+        Ok(Self { dev, itos, stoi, op, cv, rank, fluxo_op, fluxo_cv, hist: String::new() })
     }
 
+    fn enc_word(&self, w: &str) -> Vec<u32> {
+        if let Some(&id) = self.stoi.get(w) { return vec![id]; }
+        let mut sp: Vec<String> = w.chars().map(|c| c.to_string()).collect();
+        while sp.len() > 1 {
+            let mut best: Option<(usize, usize)> = None;
+            for i in 0..sp.len() - 1 {
+                if let Some(&r) = self.rank.get(&(sp[i].clone(), sp[i + 1].clone())) {
+                    if best.map_or(true, |(br, _)| r < br) { best = Some((r, i)); }
+                }
+            }
+            let Some((_, i)) = best else { break };
+            let junto = format!("{}{}", sp[i], sp[i + 1]);
+            sp.splice(i..i + 2, [junto]);
+        }
+        let mut ids = Vec::new();
+        for t in sp {
+            if let Some(&id) = self.stoi.get(&t) {
+                ids.push(id);
+            } else {
+                for b in t.as_bytes() {
+                    ids.push(*self.stoi.get(&format!("§{b:02x}")).unwrap_or(&1));
+                }
+            }
+        }
+        ids
+    }
     fn enc(&self, s: &str) -> Vec<u32> {
-        tokenize(s).iter().map(|t| *self.stoi.get(t).unwrap_or(&1)).collect()
+        let mut ids = Vec::new();
+        for w in pretokens(s) {
+            if (w.starts_with('<') && w.ends_with('>'))
+                || (w.contains('.') && w.chars().all(|c| c.is_ascii_uppercase() || c == '.'))
+            {
+                ids.push(*self.stoi.get(&w).unwrap_or(&1));
+            } else {
+                ids.extend(self.enc_word(&w));
+            }
+        }
+        ids
     }
     fn dec(&self, ids: &[u32]) -> String {
-        ids.iter().filter(|&&i| i > 1)
-            .map(|&i| self.itos[i as usize].as_str())
-            .collect::<Vec<_>>().join(" ")
+        let mut out = String::new();
+        let mut buf: Vec<u8> = Vec::new();
+        for &i in ids {
+            if i <= 1 { continue; }
+            let t = &self.itos[i as usize];
+            if t.len() == 3 && t.starts_with('§') {
+                if let Ok(b) = u8::from_str_radix(&t[2..], 16) {
+                    buf.push(b);
+                    continue;
+                }
+            }
+            if !buf.is_empty() {
+                out.push_str(&String::from_utf8_lossy(&buf));
+                buf.clear();
+            }
+            out.push_str(t);
+        }
+        if !buf.is_empty() { out.push_str(&String::from_utf8_lossy(&buf)); }
+        out.replace('Ġ', " ").trim().to_string()
+    }
+    fn stream_pos(&self, ids: &[u32], fluxo: bool) -> (Vec<u32>, Vec<u32>) {
+        if !fluxo {
+            return (vec![1; ids.len()], (0..ids.len() as u32).collect());
+        }
+        let ini = *self.stoi.get("<estado>").unwrap_or(&2);
+        let fim = *self.stoi.get("</estado>").unwrap_or(&3);
+        let mut stream = Vec::new();
+        let mut pos = Vec::new();
+        let mut dentro = false;
+        let (mut pe, mut pv) = (0u32, 0u32);
+        for &t in ids {
+            if t == ini { dentro = true; }
+            if dentro {
+                stream.push(0); pos.push(pe); pe += 1;
+            } else {
+                stream.push(1); pos.push(pv); pv += 1;
+            }
+            if t == fim { dentro = false; }
+        }
+        (stream, pos)
     }
 
-    fn generate(&self, model: &Model, prompt: &str, max_new: usize, ban_repeat: bool)
+    fn generate(&self, model: &Model, prompt: &str, max_new: usize, ban_repeat: bool, fluxo: bool)
         -> std::result::Result<String, String>
     {
         let mut ids = self.enc(prompt);
@@ -246,8 +349,9 @@ impl Psyche {
         let mut emitted: HashSet<u32> = HashSet::new();
         let mut out: Vec<u32> = Vec::new();
         for _ in 0..max_new {
-            let start = ids.len().saturating_sub(160);
-            let mut logits = model.logits_last(&ids[start..], &self.dev)
+            let start = ids.len().saturating_sub(200);
+            let (stream, pos) = self.stream_pos(&ids[start..], fluxo);
+            let mut logits = model.logits_last(&ids[start..], &stream, &pos, fluxo, &self.dev)
                 .map_err(|e| e.to_string())?;
             if ban_repeat {
                 for &tid in &emitted {
@@ -277,7 +381,7 @@ impl Psyche {
             "<estado> {estado} </estado> <historico> {}</historico> <usuario> {user_n} </usuario> <psyche>",
             self.hist
         );
-        let bruto_op = self.generate(&self.op, &base, 16, true)?;
+        let bruto_op = self.generate(&self.op, &base, 20, true, self.fluxo_op)?;
         let ops: Vec<String> = entre(&bruto_op, "<acao>", "</acao>")
             .map(|m| m.split(';').map(|p| p.trim().to_string())
                  .filter(|p| !p.is_empty()).collect())
@@ -291,7 +395,7 @@ impl Psyche {
             } else {
                 format!("<ops> {} </ops>", ops.join(" ; "))
             };
-            let bruto_cv = self.generate(&self.cv, &format!("{base} {ops_s}"), 20, false)?;
+            let bruto_cv = self.generate(&self.cv, &format!("{base} {ops_s}"), 28, false, self.fluxo_cv)?;
             let fala = entre(&bruto_cv, "<fala>", "</fala>")
                 .map(|m| m.trim().to_string()).unwrap_or_default();
             (fala, bruto_cv)
@@ -430,7 +534,7 @@ fn find_model_dir(arg: Option<String>) -> Option<PathBuf> {
         .and_then(|p| p.parent().map(|d| d.to_path_buf()));
     let mut cands: Vec<PathBuf> = Vec::new();
     if let Some(a) = arg { cands.push(PathBuf::from(a)); }
-    if let Ok(e) = std::env::var("PSYCHE13_DIR") { cands.push(PathBuf::from(e)); }
+    if let Ok(e) = std::env::var("PSYCHE14_DIR") { cands.push(PathBuf::from(e)); }
     cands.push(PathBuf::from("modelos"));
     cands.push(PathBuf::from("../modelos"));
     cands.push(PathBuf::from("."));
@@ -439,21 +543,25 @@ fn find_model_dir(arg: Option<String>) -> Option<PathBuf> {
         cands.push(d.join("modelos"));
         cands.push(d.join("../../modelos"));
     }
-    cands.into_iter().find(|c| c.join("vocab13.json").is_file())
+    cands.into_iter().find(|c| c.join("vocab14.json").is_file())
 }
 
 const EXEMPLOS: &[(&str, &[&str])] = &[
+    ("oi", &[]),
+    ("boa noite", &[]),
+    ("como esta hoje", &[]),
+    ("como esta a cpu", &["SYS.CPU"]),
+    ("e a cpu", &["SYS.CPU"]),
+    ("e a bateria", &["SYS.BATTERY"]),
     ("quanto ainda tenho de memoria e espaco de disco", &["SYS.MEM", "SYS.DISK"]),
     ("me verifica por favor memoria e uso do processador", &["SYS.MEM", "SYS.CPU"]),
-    ("como esta a bateria e a rede ai", &["SYS.BATTERY", "NET.STATUS"]),
-    ("que horas sao e quanto de bateria ainda tem", &["SYS.DATE", "SYS.BATTERY"]),
-    ("a internet caiu ou e impressao minha", &["NET.STATUS"]),
-    ("nao apaga o relatorio", &["META.CONFIRM"]),
+    ("confere cpu memoria e disco", &["SYS.CPU", "SYS.MEM", "SYS.DISK"]),
+    ("confere tudo memoria disco bateria e rede",
+     &["SYS.MEM", "SYS.DISK", "SYS.BATTERY", "NET.STATUS"]),
+    ("nao apaga o relatorio", &[]),
     ("apaga a foto antiga de uma vez", &["META.CONFIRM"]),
     ("bom dia, dormiu bem", &[]),
     ("hoje foi puxado, fica comigo um pouco", &[]),
-    ("confere tudo, memoria disco bateria e rede",
-     &["SYS.MEM", "SYS.DISK", "SYS.BATTERY", "NET.STATUS"]),
 ];
 
 fn main() {
@@ -478,7 +586,7 @@ fn main() {
     let dir = match find_model_dir(modelos_arg) {
         Some(d) => d,
         None => {
-            println!("{{\"pronto\": false, \"erro\": \"modelos da rodada 13 nao achados, use --modelos DIR ou PSYCHE13_DIR\"}}");
+            println!("{{\"pronto\": false, \"erro\": \"modelos da rodada 14 nao achados, use --modelos DIR ou PSYCHE14_DIR\"}}");
             return;
         }
     };

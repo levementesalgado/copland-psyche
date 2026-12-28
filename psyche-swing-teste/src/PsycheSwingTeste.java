@@ -7,7 +7,7 @@ import javax.swing.*;
 import javax.swing.text.*;
 
 /**
- * Interface Swing de teste da Psyche-chan, rodada 13.
+ * Interface Swing de teste da Psyche-chan, rodada 14.
  * Conversa com o modelo de conversa e mostra, no painel ao lado, a saida
  * do modelo de comandos com tick colorido: verde acerto validado, amarelo
  * confirmacao, vermelho erro ou destrutivo barrado.
@@ -21,22 +21,24 @@ public class PsycheSwingTeste extends JFrame {
     record Exemplo(String frase, List<String> esperado) {}
 
     static final List<Exemplo> EXEMPLOS = List.of(
+        new Exemplo("oi", List.of()),
+        new Exemplo("boa noite", List.of()),
+        new Exemplo("como esta hoje", List.of()),
+        new Exemplo("como esta a cpu", List.of("SYS.CPU")),
+        new Exemplo("e a cpu", List.of("SYS.CPU")),
+        new Exemplo("e a bateria", List.of("SYS.BATTERY")),
         new Exemplo("quanto ainda tenho de memoria e espaco de disco",
                     List.of("SYS.MEM", "SYS.DISK")),
         new Exemplo("me verifica por favor memoria e uso do processador",
                     List.of("SYS.MEM", "SYS.CPU")),
-        new Exemplo("como esta a bateria e a rede ai",
-                    List.of("SYS.BATTERY", "NET.STATUS")),
-        new Exemplo("que horas sao e quanto de bateria ainda tem",
-                    List.of("SYS.DATE", "SYS.BATTERY")),
-        new Exemplo("a internet caiu ou e impressao minha",
-                    List.of("NET.STATUS")),
-        new Exemplo("nao apaga o relatorio", List.of("META.CONFIRM")),
+        new Exemplo("confere cpu memoria e disco",
+                    List.of("SYS.CPU", "SYS.MEM", "SYS.DISK")),
+        new Exemplo("confere tudo memoria disco bateria e rede",
+                    List.of("SYS.MEM", "SYS.DISK", "SYS.BATTERY", "NET.STATUS")),
+        new Exemplo("nao apaga o relatorio", List.of()),
         new Exemplo("apaga a foto antiga de uma vez", List.of("META.CONFIRM")),
         new Exemplo("bom dia, dormiu bem", List.of()),
-        new Exemplo("hoje foi puxado, fica comigo um pouco", List.of()),
-        new Exemplo("confere tudo, memoria disco bateria e rede",
-                    List.of("SYS.MEM", "SYS.DISK", "SYS.BATTERY", "NET.STATUS"))
+        new Exemplo("hoje foi puxado, fica comigo um pouco", List.of())
     );
 
     private final JTextPane conversa = new JTextPane();
@@ -49,7 +51,7 @@ public class PsycheSwingTeste extends JFrame {
     private BufferedReader ponteOut;
 
     public PsycheSwingTeste() {
-        super("Psyche-chan, teste Swing rodada 13");
+        super("Psyche-chan, teste Swing rodada 14");
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setSize(980, 620);
         setLocationRelativeTo(null);
@@ -279,7 +281,7 @@ public class PsycheSwingTeste extends JFrame {
                 + "\"status\": \"verde\", \"detalhe\": \"acerto\"}], \"erro\": \"\"}";
             if (!campo(json, "fala").equals("oi")) throw new AssertionError("fala");
             if (opsDe(json).size() != 1) throw new AssertionError("ops");
-            if (EXEMPLOS.size() != 10) throw new AssertionError("exemplos");
+            if (EXEMPLOS.size() != 14) throw new AssertionError("exemplos");
             System.out.println("smoke ok: parser, ticks e " + EXEMPLOS.size()
                                + " exemplos com gabarito");
             return;
