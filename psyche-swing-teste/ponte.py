@@ -12,10 +12,10 @@ Status do tick:
 - vermelho: destrutivo barrado, opcode desconhecido ou fora do gabarito.
 
 Nada e executado no sistema. Esta ponte so infere e valida.
-Requer torch e safetensors. Pesos e vocabulario ficam fora do GitHub:
-aponte PSYCHE13_DIR para a pasta da rodada 13, ou coloque os arquivos
-psyche13-opcode.safetensors, psyche13-conversa.safetensors e vocab13.json
-nesta pasta ou em ./modelos.
+Requer torch e safetensors. Por padrao usa os pesos do repositorio em
+./modelos: psyche13-opcode.safetensors, psyche13-conversa.safetensors e
+vocab13.json. PSYCHE13_DIR continua valendo como sobrescrita para testar
+outra pasta de pesos.
 """
 import json
 import os
@@ -36,8 +36,9 @@ CONHECIDOS = SEM_ARG | DESTRUTIVOS | {
 
 
 def find_model_dir():
-    cands = [os.environ.get("PSYCHE13_DIR", ""), HERE,
-             os.path.join(HERE, "modelos"),
+    # PSYCHE13_DIR sobrescreve; sem ele, padrao e ./modelos do repositorio.
+    cands = [os.environ.get("PSYCHE13_DIR", ""),
+             os.path.join(HERE, "modelos"), HERE,
              os.path.expanduser("~/workspace/copland-psyche-test/rodada13")]
     for c in cands:
         if c and os.path.isfile(os.path.join(c, "vocab13.json")):

@@ -19,17 +19,27 @@ e não finge conversa.
 
 ## Como rodar
 
-Requer JDK 17 ou maior, Python 3 com `torch` e `safetensors`, e os pesos da
-rodada 13 fora do GitHub: `psyche13-opcode.safetensors`,
-`psyche13-conversa.safetensors` e `vocab13.json`.
+Requer JDK 17 ou maior e Python 3 com `torch` e `safetensors`. Os pesos da
+rodada 13 estão no repositório, em `modelos/`, para testar o desempenho
+exato dos especialistas criados:
+
+- `modelos/psyche13-opcode.safetensors`, 16.423.384 bytes, sha256
+  `bc908237099c23899520c5b95f803f689287c4db12b7034104b3e7736a7cb761`
+- `modelos/psyche13-conversa.safetensors`, 16.423.384 bytes, sha256
+  `9f36057dec81cefe9226ccac3175c997c0333949a260da8e04c477c51b4c8e94`
+- `modelos/vocab13.json`, vocabulário dos dois especialistas
 
 ```sh
-export PSYCHE13_DIR=/caminho/para/rodada13
 ./run.sh
 ```
 
-Sem `PSYCHE13_DIR`, a ponte procura os arquivos nesta pasta, em `./modelos`
-e em `~/workspace/copland-psyche-test/rodada13`.
+Por padrão a ponte usa `./modelos`. `PSYCHE13_DIR` continua valendo como
+sobrescrita para testar outra pasta de pesos:
+
+```sh
+export PSYCHE13_DIR=/caminho/para/outra-rodada
+./run.sh
+```
 
 Smoke sem janela, só parser, ticks e exemplos:
 
@@ -44,10 +54,12 @@ java -cp out PsycheSwingTeste --smoke
   exemplos com gabarito.
 - `ponte.py`: ponte JSON por linha entre Swing e os dois modelos.
 - `run.sh`: compila e abre a interface.
+- `modelos/`: pesos safetensors da rodada 13 e `vocab13.json`.
 
 ## Limites
 
-- Pesos não vão para o GitHub, são 16,42 MB cada especialista.
+- Pesos no GitHub são os da rodada 13, 16,42 MB cada especialista. Clone
+  completo baixa os dois arquivos.
 - Estado do sistema é sintético e fixo nesta interface de teste, não é
   leitura real da máquina.
 - Histórico é curto e só da sessão.
